@@ -2,11 +2,72 @@ import json
 import requests
 from datetime import datetime, timezone
 from pathlib import Path
+from html.parser import HTMLParser
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://downloads.s3.cardmarket.com/productCatalog"
 HEAD = {"User-Agent": "PokeMarketTracker/1.0 (daily public price feed importer)"}
 HISTORY_LIMIT = 7
+
+EXPANSIONS_URL = "https://www.cardmarket.com/fr/Pokemon/Products/Singles?searchMode=v2&idCategory=51"
+
+class ExpansionParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_expansions = False
+        self.in_option = False
+        self.option_id = None
+        self.option_text = []
+        self.expansions = {}
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "select" and attrs.get("name") == "idExpansion":
+            self.in_expansions = True
+        elif tag == "option" and self.in_expansions:
+            self.in_option = True
+            self.option_id = attrs.get("value")
+            self.option_text = []
+
+    def handle_data(self, data):
+        if self.in_option:
+            self.option_text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "option" and self.in_option:
+            name = " ".join("".join(self.option_text).split())
+            try:
+                expansion_id = int(self.option_id)
+            except (TypeError, ValueError):
+                expansion_id = 0
+            if expansion_id > 0 and name:
+                self.expansions[str(expansion_id)] = name
+            self.in_option = False
+        elif tag == "select" and self.in_expansions:
+            self.in_expansions = False
+
+
+def load_expansions(out):
+    cache = out / "expansions.json"
+    expansions = {}
+    try:
+        response = requests.get(EXPANSIONS_URL, headers=HEAD, timeout=60)
+        response.raise_for_status()
+        parser = ExpansionParser()
+        parser.feed(response.text)
+        expansions = parser.expansions
+        if expansions:
+            cache.write_text(json.dumps(expansions, ensure_ascii=False) + "\\n", encoding="utf-8")
+    except requests.RequestException as exc:
+        print(f"Expansion names could not be refreshed: {exc}")
+    if not expansions and cache.exists():
+        try:
+            expansions = json.loads(cache.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            expansions = {}
+    print(f"{len(expansions)} French expansion names loaded")
+    return expansions
+
 
 
 def get(url):
@@ -27,6 +88,9 @@ def main():
     prices_doc = get(f"{BASE}/priceGuide/price_guide_6.json")
     products = products_doc.get("products", [])
     prices = prices_doc.get("priceGuides", [])
+    out = ROOT / "public" / "data"
+    out.mkdir(parents=True, exist_ok=True)
+    expansions = load_expansions(out)
     by_id = {
         int(item["idProduct"]): item
         for item in prices
@@ -40,7 +104,8 @@ def main():
         cards.append({
             "id": product_id,
             "name": product.get("name") or "Produit sans nom",
-            "expansion": (product.get("expansionName") or "").strip() or None,
+            "expansionId": product.get("idExpansion"),
+            "expansion": expansions.get(str(product.get("idExpansion"))),
             "number": str(product.get("number") or ""),
             "rarity": product.get("rarity"),
             "low": as_number(guide.get("low")),
@@ -58,7 +123,6 @@ def main():
         "source": "Cardmarket public price guide",
         "cards": cards,
     }
-    out = ROOT / "public" / "data"
     history_dir = out / "history"
     history_dir.mkdir(parents=True, exist_ok=True)
 
