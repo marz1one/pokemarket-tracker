@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Suivi quotidien des prix des cartes Pokémon et repérage des écarts de prix Cardmarket.">
+<title>PokéMarket Tracker</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d32;--muted:#9aa8c2;--line:#293550;--accent:#8b9cff;--good:#7ee0ad;--bad:#ff9b9b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1b2b50,var(--bg) 48%);color:#f4f6ff;font:15px system-ui,sans-serif}
+header,main{max-width:1180px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(25px,4vw,38px)}h2{margin:0 0 8px}p{color:var(--muted)}
+.tag,.pill{border:1px solid var(--line);border-radius:99px;padding:8px 12px;color:#c8d1ff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:12px 0 20px}
+.panel,.stat{background:#151d32ef;border:1px solid var(--line);border-radius:16px;padding:17px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:24px;margin-top:6px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}input,select,button{background:#0d1426;color:white;border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0}
+input{flex:1;min-width:210px}select{min-width:180px}button{cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button.active{background:#34436e;border-color:var(--accent)}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}th{color:#aebce0;font-size:12px;text-transform:uppercase}
+td small{display:block;color:var(--muted)}.price{font-variant-numeric:tabular-nums;font-weight:650}.up,.good{color:var(--good)}.down,.bad{color:var(--bad)}.muted{color:var(--muted)}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.pager button{min-width:95px}
+.notice{font-size:12px;line-height:1.55;margin-top:18px}.chartbox{height:280px}.empty{text-align:center;padding:35px;color:var(--muted)}
+.opportunity{font-size:12px;border:1px solid #326b57;background:#153b32;border-radius:99px;padding:4px 8px;white-space:nowrap}
+@media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){header,main{padding:16px}.stats{grid-template-columns:1fr 1fr}.stat strong{font-size:20px}.chartbox{height:240px}}
+</style>
+</head>
+<body>
+<header><div><h1>⚡ PokéMarket Tracker</h1><p>Explorer l'ensemble du marché Pokémon.</p></div><nav><a href="./index.html">Accueil</a> · <a href="./catalogue.html">Catalogue</a></nav><span class="tag" id="updated">Chargement des données…</span></header>
+<main>
+<section class="stats">
+<div class="stat"><small>Cartes dans le flux</small><strong id="count">—</strong></div>
+<div class="stat"><small>Extensions disponibles</small><strong id="sets">—</strong></div>
+<div class="stat"><small>Prix moyen du catalogue</small><strong id="avg">—</strong></div>
+<div class="stat"><small>Écarts favorables (≥ 10 %)</small><strong id="deals">—</strong></div>
+</section>
+<section class="panel" style="margin-bottom:16px">
+<h2>Explorer les cartes</h2>
+<p>Une opportunité indicative apparaît lorsque le prix moyen actuel est au moins 10 % sous la moyenne Cardmarket sur 30 jours.</p>
+<div class="tabs" role="group" aria-label="Filtre des cartes">
+<button type="button" class="active" data-mode="all">Toutes les cartes</button>
+<button type="button" data-mode="deals">Opportunités (≥ 10 %)</button>
+</div>
+<div class="filters">
+<input id="q" type="search" placeholder="Rechercher une carte, un numéro…">
+<select id="set"><option value="">Toutes les extensions</option></select>
+<select id="sort" aria-label="Trier les cartes">
+<option value="discount">Écart favorable</option><option value="trend">Tendance Cardmarket</option><option value="avg">Prix moyen croissant</option><option value="name">Nom A → Z</option>
+</select>
+</div>
+<div class="tablewrap"><table><thead><tr><th>Carte</th><th>Extension</th><th>Prix moyen</th><th>Moyenne 30 j</th><th>Écart vs 30 j</th><th>Tendance</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Chargement…</td></tr></tbody></table></div>
+<div class="pager"><span class="muted" id="shown"></span><div><button id="prev" type="button">Précédent</button> <button id="next" type="button">Suivant</button></div></div>
+</section>
+<section class="panel"><h2>Plus fortes tendances Cardmarket</h2><p>Classement du champ « trend » : il ne représente pas le volume des ventes ni une prévision.</p><div class="chartbox"><canvas id="chart"></canvas></div></section>
+<p class="notice">Source des prix : fichiers publics Cardmarket (Pokémon). Valeurs en euros. L’écart affiché compare « avg » à « avg30 » ; il ne tient pas compte de l’état, de la langue, des frais, de la disponibilité ni du prix réellement payé. Une différence de prix n’est pas une garantie de bonne affaire. Le flux ne fournit pas les volumes de ventes ni les images. Avant toute publication publique, vérifiez et obtenez les autorisations requises auprès de Cardmarket pour la réutilisation et l’affichage externe de ses données.</p>
+</main>
+<script>
+let all=[],chart=null,mode='all',page=0;const PAGE_SIZE=100;
+const euro=v=>v==null||!Number.isFinite(Number(v))?'—':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(v));
+const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function discount(x){const a=num(x.avg),b=num(x.avg30);return a!==null&&b!==null&&b>0?(b-a)/b*100:null}
+function filtered(){const q=document.querySelector('#q').value.trim().toLocaleLowerCase('fr'),set=document.querySelector('#set').value,sort=document.querySelector('#sort').value;let a=all.filter(x=>(!set||x.expansion===set)&&((String(x.name??'')+' '+String(x.number??'')+' '+String(x.expansion??'')).toLocaleLowerCase('fr').includes(q)));if(mode==='deals')a=a.filter(x=>discount(x)!==null&&discount(x)>=10);a.sort((x,y)=>{if(sort==='name')return String(x.name??'').localeCompare(String(y.name??''),'fr');if(sort==='discount')return (discount(y)??-Infinity)-(discount(x)??-Infinity);if(sort==='avg')return (num(x.avg)??Infinity)-(num(y.avg)??Infinity);return (num(y[sort])??-Infinity)-(num(x[sort])??-Infinity)});return a}
+function render(){const a=filtered(),pages=Math.max(1,Math.ceil(a.length/PAGE_SIZE));page=Math.min(page,pages-1);const start=page*PAGE_SIZE,visible=a.slice(start,start+PAGE_SIZE);document.querySelector('#rows').innerHTML=visible.map(x=>{const d=discount(x),dtext=d===null?'—':(d>0?'+':'')+d.toFixed(1).replace('.',',')+' %';const flag=d!==null&&d>=10?'<span class="opportunity">Écart ≥ 10 %</span>':'';return '<tr><td><b>'+esc(x.name)+'</b><small>'+esc(x.number||'')+'</small></td><td>'+esc(x.expansion||'Extension inconnue')+'</td><td class="price">'+euro(num(x.avg))+'</td><td>'+euro(num(x.avg30))+'</td><td class="'+(d!==null&&d>=10?'good':d!==null&&d<0?'bad':'muted')+'">'+dtext+' '+flag+'</td><td>'+euro(num(x.trend))+'</td></tr>'}).join('')||'<tr><td colspan="6" class="empty">Aucune carte trouvée.</td></tr>';document.querySelector('#shown').textContent=(a.length?('Affichage '+(start+1)+'–'+Math.min(start+PAGE_SIZE,a.length)+' sur '):'')+a.length.toLocaleString('fr-FR')+' carte(s)';document.querySelector('#prev').disabled=page===0;document.querySelector('#next').disabled=page>=pages-1}
+async function start(){try{const r=await fetch('./data/latest.json',{cache:'no-store'});if(!r.ok)throw Error('Données absentes');const d=await r.json();all=Array.isArray(d.cards)?d.cards:[];document.querySelector('#updated').textContent='Données du '+(d.date||'date inconnue');document.querySelector('#count').textContent=all.length.toLocaleString('fr-FR');const sets=[...new Set(all.map(x=>x.expansion).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));document.querySelector('#sets').textContent=sets.length;const priced=all.map(x=>num(x.avg)).filter(v=>v!==null);document.querySelector('#avg').textContent=priced.length?euro(priced.reduce((s,v)=>s+v,0)/priced.length):'—';document.querySelector('#deals').textContent=all.filter(x=>discount(x)!==null&&discount(x)>=10).length.toLocaleString('fr-FR');for(const s of sets){const o=document.createElement('option');o.value=s;o.textContent=s;document.querySelector('#set').append(o)}['q','set','sort'].forEach(id=>document.getElementById(id).addEventListener(id==='q'?'input':'change',()=>{page=0;render()}));document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>{mode=btn.dataset.mode;page=0;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b===btn));render()}));document.querySelector('#prev').addEventListener('click',()=>{page--;render()});document.querySelector('#next').addEventListener('click',()=>{page++;render()});render();const top=all.filter(x=>num(x.trend)!==null).sort((a,b)=>num(b.trend)-num(a.trend)).slice(0,10);if(window.Chart){chart=new Chart(document.querySelector('#chart'),{type:'bar',data:{labels:top.map(x=>String(x.name??'').length>24?String(x.name).slice(0,22)+'…':String(x.name??'')),datasets:[{label:'Tendance (€)',data:top.map(x=>num(x.trend)),backgroundColor:'#8b9cff'}]},options:{maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{labels:{color:'#dce3ff'}}},scales:{x:{ticks:{color:'#aebce0'},grid:{color:'#293550'}},y:{ticks:{color:'#dce3ff'},grid:{display:false}}}}})}}catch(e){document.querySelector('#rows').innerHTML='<tr><td colspan="6" class="empty">Impossible de charger les données. Vérifiez que le workflow d’import a bien publié public/data/latest.json.</td></tr>';document.querySelector('#updated').textContent='Données indisponibles'}}
+start();
+<\/script>
+</body></html>
