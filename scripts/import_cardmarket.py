@@ -40,7 +40,7 @@ def main():
         cards.append({
             "id": product_id,
             "name": product.get("name") or "Produit sans nom",
-            "expansion": product.get("expansionName"),
+            "expansion": (product.get("expansionName") or "").strip() or None,
             "number": str(product.get("number") or ""),
             "rarity": product.get("rarity"),
             "low": as_number(guide.get("low")),
