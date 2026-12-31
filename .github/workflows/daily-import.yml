@@ -57,8 +57,10 @@ jobs:
         with:
           enablement: true
 
-      - name: Copy homepage
-        run: cp index.html public/index.html
+      - name: Copy website pages
+        run: |
+          cp index.html public/index.html
+          cp catalogue.html public/catalogue.html
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
