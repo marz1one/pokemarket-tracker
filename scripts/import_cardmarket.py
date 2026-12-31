@@ -57,7 +57,7 @@ def load_expansions(out):
         parser.feed(response.text)
         expansions = parser.expansions
         if expansions:
-            cache.write_text(json.dumps(expansions, ensure_ascii=False) + "\\n", encoding="utf-8")
+            cache.write_text(json.dumps(expansions, ensure_ascii=False) + "\n", encoding="utf-8")
     except requests.RequestException as exc:
         print(f"Expansion names could not be refreshed: {exc}")
     if not expansions and cache.exists():
