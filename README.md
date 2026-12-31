@@ -1,6 +1,6 @@
 # PokéMarket Tracker — GitHub Pages
 
-Application web statique pour consulter les champs du flux public de prix Cardmarket Pokémon. Un workflow GitHub Actions importe le catalogue et le price guide quotidiennement, conserve un fichier par date dans `public/data/history/`, puis publie `public/` avec GitHub Pages.
+Application web statique pour consulter les champs du flux public de prix Cardmarket Pokémon. La page d’accueil présente un carrousel de cartes illustrées (défilement automatique toutes les 5 secondes) et un tableau des baisses régulières. Le catalogue complet est disponible dans `catalogue.html`. Un workflow GitHub Actions importe le catalogue et le price guide quotidiennement, conserve un fichier par date dans `public/data/history/`, puis publie `public/` avec GitHub Pages.
 
 ## Mise en ligne
 
@@ -16,6 +16,9 @@ Le workflow utilise `GITHUB_TOKEN` fourni par GitHub avec les permissions du fic
 
 - `public/data/latest.json` : dernière capture importée.
 - `public/data/history/YYYY-MM-DD.json` : capture quotidienne conservée dans Git.
+- `public/data/history/trends.json` : historique compact des 7 derniers relevés de prix moyens, utilisé pour détecter au moins 3 baisses quotidiennes consécutives.
+
+Les visuels de la page d’accueil sont recherchés à la demande via l’API publique TCGdex ; certaines cartes peuvent ne pas avoir d’image disponible. La détection des baisses régulières ne devient pertinente qu’après au moins 4 imports quotidiens consécutifs.
 
 ## Limites fonctionnelles et conformité
 
